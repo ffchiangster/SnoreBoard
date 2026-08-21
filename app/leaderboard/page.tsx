@@ -119,12 +119,32 @@ export default function LeaderboardPage() {
             <span>
               <strong>#{i + 1}</strong> {friend.friendName}
             </span>
-            <span>
-              {tab === "daily"
-                ? formatMinutes(friend.dailyMinutesAsleep ?? 0)
-                : tab === "weekly"
-                  ? `${formatMinutes(friend.weeklyAverageMinutesAsleep)} avg`
-                  : `${formatMinutes(friend.weeklyTotalMinutesAsleep)} total`}
+            <span style={{ textAlign: "right" }}>
+              {tab === "daily" ? (
+                formatMinutes(friend.dailyMinutesAsleep ?? 0)
+              ) : tab === "weekly" ? (
+                <>
+                  {formatMinutes(friend.weeklyAverageMinutesAsleep)} avg
+                  <br />
+                  <span style={{ fontSize: 12, color: "#5c5650" }}>
+                    {friend.nightsTrackedThisWeek}{" "}
+                    {friend.nightsTrackedThisWeek === 1
+                      ? "session"
+                      : "sessions"}
+                  </span>
+                </>
+              ) : (
+                <>
+                  {formatMinutes(friend.weeklyTotalMinutesAsleep)} total
+                  <br />
+                  <span style={{ fontSize: 12, color: "#5c5650" }}>
+                    {friend.nightsTrackedThisWeek}{" "}
+                    {friend.nightsTrackedThisWeek === 1
+                      ? "session"
+                      : "sessions"}
+                  </span>
+                </>
+              )}
             </span>
           </li>
         ))}
