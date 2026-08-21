@@ -59,5 +59,5 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "DB insert failed", details: error }, { status: 500 });
   }
 
-  return NextResponse.json({ message: "Connected and saved!", friendName: name, healthUserId: identity.healthUserId });
+  return NextResponse.redirect(new URL("/leaderboard", req.url));
 }
