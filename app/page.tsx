@@ -61,7 +61,7 @@ export default function Home() {
           View Leaderboard
         </Link>
         <Link
-          href="/connect"
+          href="/api/auth/google/start"
           style={{
             padding: "14px 28px",
             background: "none",
