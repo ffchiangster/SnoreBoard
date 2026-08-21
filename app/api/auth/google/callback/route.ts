@@ -7,10 +7,7 @@ const supabase = createClient(
 );
 
 export async function GET(req: Request) {
-  const url = new URL(req.url);
-  const code = url.searchParams.get("code");
-  const name = url.searchParams.get("state") ?? "unnamed";
-
+  const code = new URL(req.url).searchParams.get("code");
   if (!code) {
     return NextResponse.json({ error: "No code returned" }, { status: 400 });
   }
@@ -33,6 +30,14 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "Token exchange failed", details: tokens }, { status: 400 });
   }
 
+  // Get their real name from Google's userinfo endpoint
+  const userinfoRes = await fetch("https://openidconnect.googleapis.com/v1/userinfo", {
+    headers: { Authorization: `Bearer ${tokens.access_token}` },
+  });
+  const userinfo = await userinfoRes.json();
+  const displayName = userinfo.name ?? "Unknown";
+
+  // Still need Health API's identity endpoint for the healthUserId
   const identityRes = await fetch("https://health.googleapis.com/v4/users/me/identity", {
     headers: { Authorization: `Bearer ${tokens.access_token}` },
   });
@@ -44,7 +49,7 @@ export async function GET(req: Request) {
     .from("connected_accounts")
     .upsert(
       {
-        friend_name: name,
+        friend_name: displayName,
         health_user_id: identity.healthUserId,
         legacy_user_id: identity.legacyUserId,
         refresh_token: tokens.refresh_token,
