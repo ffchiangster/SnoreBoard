@@ -36,6 +36,7 @@ export async function GET(req: Request) {
   });
   const userinfo = await userinfoRes.json();
   const displayName = userinfo.name ?? "Unknown";
+  const profilePictureUrl = userinfo.picture ?? null;
 
   // Still need Health API's identity endpoint for the healthUserId
   const identityRes = await fetch("https://health.googleapis.com/v4/users/me/identity", {
@@ -55,6 +56,7 @@ export async function GET(req: Request) {
         refresh_token: tokens.refresh_token,
         access_token: tokens.access_token,
         access_token_expires_at: expiresAt,
+        profile_picture_url: profilePictureUrl,
       },
       { onConflict: "health_user_id" }
     );

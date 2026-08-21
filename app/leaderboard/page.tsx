@@ -1,81 +1,178 @@
-import Link from "next/link";
+"use client";
 
-export default function Home() {
+import { useEffect, useState } from "react";
+
+type FriendStats = {
+  friendName: string;
+  profilePictureUrl: string | null;
+  dailyMinutesAsleep: number | null;
+  weeklyAverageMinutesAsleep: number;
+  weeklyTotalMinutesAsleep: number;
+  nightsTrackedThisWeek: number;
+};
+
+function formatMinutes(mins: number): string {
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return `${h}h ${m}m`;
+}
+
+export default function LeaderboardPage() {
+  const [tab, setTab] = useState<"daily" | "weekly" | "weeklyTotal">("daily");
+  const [daily, setDaily] = useState<FriendStats[]>([]);
+  const [weekly, setWeekly] = useState<FriendStats[]>([]);
+  const [weeklyTotal, setWeeklyTotal] = useState<FriendStats[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetch("/api/leaderboard")
+      .then((res) => res.json())
+      .then((data) => {
+        setDaily(data.daily);
+        setWeekly(data.weekly);
+        setWeeklyTotal(data.weeklyTotal);
+        setLoading(false);
+      });
+  }, []);
+
+  const activeList =
+    tab === "daily" ? daily : tab === "weekly" ? weekly : weeklyTotal;
+
+  const tabStyle = (isActive: boolean) => ({
+    flex: 1,
+    padding: 12,
+    fontWeight: isActive ? (700 as const) : (600 as const),
+    color: isActive ? "#14110f" : "#5c5650",
+    borderBottom: isActive ? "3px solid #14110f" : "1px solid #d8d2c8",
+    background: "none",
+    cursor: "pointer",
+    fontSize: 15,
+  });
+
   return (
     <div
       style={{
+        maxWidth: 500,
+        margin: "0 auto",
         minHeight: "100vh",
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
         padding: "40px 20px",
         fontFamily: "sans-serif",
         color: "#14110f",
         background: "#f2ede4",
-        textAlign: "center",
       }}
     >
       <h1
         style={{
-          fontSize: 48,
+          textAlign: "center",
+          color: "#14110f",
           fontWeight: 800,
           letterSpacing: "-0.02em",
-          marginBottom: 12,
         }}
       >
         🏆 Snoreboard
       </h1>
-      <p
-        style={{
-          fontSize: 18,
-          color: "#5c5650",
-          maxWidth: 380,
-          marginBottom: 32,
-        }}
-      >
-        See who's actually getting their sleep — ranked, tracked, and a little
-        bit competitive.
-      </p>
 
-      <div
-        style={{
-          display: "flex",
-          gap: 16,
-          flexWrap: "wrap",
-          justifyContent: "center",
-        }}
-      >
-        <Link
-          href="/leaderboard"
-          style={{
-            padding: "14px 28px",
-            background: "#14110f",
-            color: "#f2ede4",
-            borderRadius: 8,
-            fontWeight: 700,
-            textDecoration: "none",
-            fontSize: 16,
-          }}
+      <div style={{ display: "flex", marginBottom: 20 }}>
+        <button
+          onClick={() => setTab("daily")}
+          style={tabStyle(tab === "daily")}
         >
-          View Leaderboard
-        </Link>
-        <Link
-          href="/api/auth/google/start"
-          style={{
-            padding: "14px 28px",
-            background: "none",
-            color: "#14110f",
-            border: "2px solid #14110f",
-            borderRadius: 8,
-            fontWeight: 700,
-            textDecoration: "none",
-            fontSize: 16,
-          }}
+          Last Night
+        </button>
+        <button
+          onClick={() => setTab("weekly")}
+          style={tabStyle(tab === "weekly")}
         >
-          Connect Your Account
-        </Link>
+          Weekly Average
+        </button>
+        <button
+          onClick={() => setTab("weeklyTotal")}
+          style={tabStyle(tab === "weeklyTotal")}
+        >
+          Weekly Total
+        </button>
       </div>
+
+      {loading && (
+        <p style={{ textAlign: "center", color: "#14110f" }}>Loading...</p>
+      )}
+
+      {!loading && activeList.length === 0 && (
+        <p style={{ textAlign: "center", color: "#14110f" }}>
+          No data yet — check back after a night&apos;s sleep!
+        </p>
+      )}
+
+      <ol style={{ listStyle: "none", padding: 0 }}>
+        {activeList.map((friend, i) => (
+          <li
+            key={friend.friendName}
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              padding: "12px 16px",
+              marginBottom: 8,
+              background: i === 0 ? "#f0d9a8" : "#e6e0d5",
+              color: "#14110f",
+              borderRadius: 8,
+            }}
+          >
+            <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <strong>#{i + 1}</strong>
+              {friend.profilePictureUrl ? (
+                <img
+                  src={friend.profilePictureUrl}
+                  alt={friend.friendName}
+                  referrerPolicy="no-referrer"
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: "50%",
+                    objectFit: "cover",
+                  }}
+                />
+              ) : (
+                <div
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: "50%",
+                    background: "#d8d2c8",
+                  }}
+                />
+              )}
+              {friend.friendName}
+            </span>
+            <span style={{ textAlign: "right" }}>
+              {tab === "daily" ? (
+                formatMinutes(friend.dailyMinutesAsleep ?? 0)
+              ) : tab === "weekly" ? (
+                <>
+                  {formatMinutes(friend.weeklyAverageMinutesAsleep)} avg
+                  <br />
+                  <span style={{ fontSize: 12, color: "#5c5650" }}>
+                    {friend.nightsTrackedThisWeek}{" "}
+                    {friend.nightsTrackedThisWeek === 1
+                      ? "session"
+                      : "sessions"}
+                  </span>
+                </>
+              ) : (
+                <>
+                  {formatMinutes(friend.weeklyTotalMinutesAsleep)} total
+                  <br />
+                  <span style={{ fontSize: 12, color: "#5c5650" }}>
+                    {friend.nightsTrackedThisWeek}{" "}
+                    {friend.nightsTrackedThisWeek === 1
+                      ? "session"
+                      : "sessions"}
+                  </span>
+                </>
+              )}
+            </span>
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }

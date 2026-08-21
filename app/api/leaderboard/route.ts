@@ -15,7 +15,7 @@ function average(nums: number[]): number {
 export async function GET() {
     const { data: accounts, error } = await supabase
     .from("connected_accounts")
-    .select("id, friend_name, refresh_token, access_token, access_token_expires_at");
+    .select("id, friend_name, refresh_token, access_token, access_token_expires_at, profile_picture_url");
 
   if (error || !accounts) {
     return NextResponse.json({ error: "Could not load friends" }, { status: 500 });
@@ -41,6 +41,7 @@ export async function GET() {
 
         return {
           friendName: account.friend_name,
+          profilePictureUrl: account.profile_picture_url,
           dailyMinutesAsleep: mostRecent?.minutesAsleep ?? null,
           weeklyAverageMinutesAsleep: Math.round(average(sessions.map((s) => s.minutesAsleep))),
           weeklyTotalMinutesAsleep: sessions.reduce((sum, s) => sum + s.minutesAsleep, 0),
@@ -50,6 +51,7 @@ export async function GET() {
         console.error(`Failed to fetch sleep for ${account.friend_name}:`, err);
         return {
           friendName: account.friend_name,
+          profilePictureUrl: account.profile_picture_url,
           dailyMinutesAsleep: null,
           weeklyAverageMinutesAsleep: 0,
           nightsTrackedThisWeek: 0,
