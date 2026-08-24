@@ -23,6 +23,7 @@ export default function LeaderboardPage() {
   const [weekly, setWeekly] = useState<FriendStats[]>([]);
   const [weeklyTotal, setWeeklyTotal] = useState<FriendStats[]>([]);
   const [loading, setLoading] = useState(true);
+  const [crownStyle, setCrownStyle] = useState<"onHead" | "beside">("onHead");
 
   useEffect(() => {
     fetch("/api/leaderboard")
@@ -92,6 +93,25 @@ export default function LeaderboardPage() {
           Weekly Total
         </button>
       </div>
+      <div style={{ textAlign: "center", marginBottom: 16 }}>
+        <button
+          onClick={() =>
+            setCrownStyle(crownStyle === "onHead" ? "beside" : "onHead")
+          }
+          style={{
+            fontSize: 13,
+            color: "#5c5650",
+            background: "none",
+            border: "1px solid #d8d2c8",
+            borderRadius: 6,
+            padding: "6px 12px",
+            cursor: "pointer",
+          }}
+        >
+          Crown style: {crownStyle === "onHead" ? "On head" : "Beside name"}{" "}
+          (tap to switch)
+        </button>
+      </div>
 
       {loading && (
         <p style={{ textAlign: "center", color: "#14110f" }}>Loading...</p>
@@ -119,29 +139,48 @@ export default function LeaderboardPage() {
           >
             <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <strong>#{i + 1}</strong>
-              {friend.profilePictureUrl ? (
-                <img
-                  src={friend.profilePictureUrl}
-                  alt={friend.friendName}
-                  referrerPolicy="no-referrer"
-                  style={{
-                    width: 32,
-                    height: 32,
-                    borderRadius: "50%",
-                    objectFit: "cover",
-                  }}
-                />
-              ) : (
-                <div
-                  style={{
-                    width: 32,
-                    height: 32,
-                    borderRadius: "50%",
-                    background: "#d8d2c8",
-                  }}
-                />
-              )}
+              <div style={{ position: "relative", width: 32, height: 32 }}>
+                {i === 0 && crownStyle === "onHead" && (
+                  <span
+                    style={{
+                      position: "absolute",
+                      top: -12,
+                      left: "50%",
+                      transform: "translateX(-50%)",
+                      fontSize: 18,
+                      lineHeight: 1,
+                    }}
+                  >
+                    👑
+                  </span>
+                )}
+                {friend.profilePictureUrl ? (
+                  <img
+                    src={friend.profilePictureUrl}
+                    alt={friend.friendName}
+                    referrerPolicy="no-referrer"
+                    style={{
+                      width: 32,
+                      height: 32,
+                      borderRadius: "50%",
+                      objectFit: "cover",
+                    }}
+                  />
+                ) : (
+                  <div
+                    style={{
+                      width: 32,
+                      height: 32,
+                      borderRadius: "50%",
+                      background: "#d8d2c8",
+                    }}
+                  />
+                )}
+              </div>
               {friend.friendName}
+              {i === 0 && crownStyle === "beside" && (
+                <span style={{ fontSize: 16 }}>👑</span>
+              )}
             </span>
             <span style={{ textAlign: "right" }}>
               {tab === "daily" ? (

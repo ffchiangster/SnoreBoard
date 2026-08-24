@@ -15,7 +15,7 @@ function average(nums: number[]): number {
 export async function GET() {
     const { data: accounts, error } = await supabase
     .from("connected_accounts")
-    .select("id, friend_name, refresh_token, access_token, access_token_expires_at, profile_picture_url");
+    .select("id, friend_name, health_user_id, refresh_token, access_token, access_token_expires_at, profile_picture_url");
 
   if (error || !accounts) {
     return NextResponse.json({ error: "Could not load friends" }, { status: 500 });
@@ -33,16 +33,20 @@ export async function GET() {
           weekEnd.toISOString()
         );
 
-        // Most recent night, sorted by end time descending
-        const sorted = [...sessions].sort(
-          (a, b) => new Date(b.endTime).getTime() - new Date(a.endTime).getTime()
-        );
-        const mostRecent = sorted[0];
+       const byDay = new Map<string, number>();
+        for (const s of sessions) {
+          const dayKey = new Date(s.endTime).toLocaleDateString("en-CA"); // YYYY-MM-DD
+          byDay.set(dayKey, (byDay.get(dayKey) ?? 0) + s.minutesAsleep);
+        }
+
+        const mostRecentDay = [...byDay.keys()].sort().at(-1);
+        const dailyTotal = mostRecentDay ? byDay.get(mostRecentDay)! : null;
 
         return {
           friendName: account.friend_name,
+          healthUserId: account.health_user_id,
           profilePictureUrl: account.profile_picture_url,
-          dailyMinutesAsleep: mostRecent?.minutesAsleep ?? null,
+          dailyMinutesAsleep: dailyTotal,
           weeklyAverageMinutesAsleep: Math.round(average(sessions.map((s) => s.minutesAsleep))),
           weeklyTotalMinutesAsleep: sessions.reduce((sum, s) => sum + s.minutesAsleep, 0),
           nightsTrackedThisWeek: sessions.length,
