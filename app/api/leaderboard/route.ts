@@ -33,7 +33,7 @@ export async function GET() {
           weekEnd.toISOString()
         );
 
-       const byDay = new Map<string, number>();
+        const byDay = new Map<string, number>();
         for (const s of sessions) {
           const dayKey = new Date(s.endTime).toLocaleDateString("en-CA"); // YYYY-MM-DD
           byDay.set(dayKey, (byDay.get(dayKey) ?? 0) + s.minutesAsleep);
@@ -41,13 +41,14 @@ export async function GET() {
 
         const mostRecentDay = [...byDay.keys()].sort().at(-1);
         const dailyTotal = mostRecentDay ? byDay.get(mostRecentDay)! : null;
+        const dayTotals = [...byDay.values()];
 
         return {
           friendName: account.friend_name,
           healthUserId: account.health_user_id,
           profilePictureUrl: account.profile_picture_url,
           dailyMinutesAsleep: dailyTotal,
-          weeklyAverageMinutesAsleep: Math.round(average(sessions.map((s) => s.minutesAsleep))),
+          weeklyAverageMinutesAsleep: Math.round(average(dayTotals)),
           weeklyTotalMinutesAsleep: sessions.reduce((sum, s) => sum + s.minutesAsleep, 0),
           nightsTrackedThisWeek: sessions.length,
         };

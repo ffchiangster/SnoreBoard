@@ -93,7 +93,7 @@ export default function LeaderboardPage() {
           Weekly Total
         </button>
       </div>
-      <div style={{ textAlign: "center", marginBottom: 16 }}>
+      {/* <div style={{ textAlign: "center", marginBottom: 16 }}>
         <button
           onClick={() =>
             setCrownStyle(crownStyle === "onHead" ? "beside" : "onHead")
@@ -111,7 +111,7 @@ export default function LeaderboardPage() {
           Crown style: {crownStyle === "onHead" ? "On head" : "Beside name"}{" "}
           (tap to switch)
         </button>
-      </div>
+      </div> */}
 
       {loading && (
         <p style={{ textAlign: "center", color: "#14110f" }}>Loading...</p>
@@ -140,7 +140,7 @@ export default function LeaderboardPage() {
             <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <strong>#{i + 1}</strong>
               <div style={{ position: "relative", width: 32, height: 32 }}>
-                {i === 0 && crownStyle === "onHead" && (
+                {/* {i === 0 && crownStyle === "onHead" && (
                   <span
                     style={{
                       position: "absolute",
@@ -153,7 +153,7 @@ export default function LeaderboardPage() {
                   >
                     👑
                   </span>
-                )}
+                )} */}
                 {friend.profilePictureUrl ? (
                   <img
                     src={friend.profilePictureUrl}
