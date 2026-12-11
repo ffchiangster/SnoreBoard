@@ -1,6 +1,11 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
+import { getSessionHealthUserId, SESSION_COOKIE_NAME } from "@/lib/session";
 
-export default function Home() {
+export default async function Home() {
+  const sessionToken = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
+  const isConnected = Boolean(getSessionHealthUserId(sessionToken));
+
   return (
     <div
       style={{
@@ -34,7 +39,7 @@ export default function Home() {
           marginBottom: 32,
         }}
       >
-        See who's actually getting their sleep — ranked, tracked, and a little
+        See who&apos;s actually getting their sleep — ranked, tracked, and a little
         bit competitive.
       </p>
 
@@ -47,7 +52,7 @@ export default function Home() {
         }}
       >
         <Link
-          href="/leaderboard"
+          href={isConnected ? "/leaderboard" : "/api/auth/google/start"}
           style={{
             padding: "14px 28px",
             background: "#14110f",
@@ -58,22 +63,7 @@ export default function Home() {
             fontSize: 16,
           }}
         >
-          View Leaderboard
-        </Link>
-        <Link
-          href="/api/auth/google/start"
-          style={{
-            padding: "14px 28px",
-            background: "none",
-            color: "#14110f",
-            border: "2px solid #14110f",
-            borderRadius: 8,
-            fontWeight: 700,
-            textDecoration: "none",
-            fontSize: 16,
-          }}
-        >
-          Connect Your Account
+          {isConnected ? "View Leaderboard" : "Connect Your Account"}
         </Link>
       </div>
     </div>

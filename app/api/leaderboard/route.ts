@@ -79,8 +79,15 @@ export async function GET() {
   try {
     await getValidAccessToken(supabase, sessionAccount);
   } catch (err) {
+    if (err instanceof GoogleReauthorizationRequiredError) {
+      return sessionExpiredResponse();
+    }
+
     console.error("Signed-in account token refresh failed:", err);
-    return sessionExpiredResponse();
+    return NextResponse.json(
+      { error: "Could not refresh your Google connection. Please try again." },
+      { status: 503 }
+    );
   }
 
     const { data: accounts, error } = await supabase
