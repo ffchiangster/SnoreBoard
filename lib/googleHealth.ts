@@ -1,5 +1,12 @@
 import { SupabaseClient } from "@supabase/supabase-js";
 
+export class GoogleReauthorizationRequiredError extends Error {
+  constructor() {
+    super("The Google refresh token has expired or been revoked.");
+    this.name = "GoogleReauthorizationRequiredError";
+  }
+}
+
 export async function getFreshAccessToken(refreshToken: string): Promise<string> {
   const res = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
@@ -102,6 +109,9 @@ export async function getValidAccessToken(
 
   const tokens = await res.json();
   if (!res.ok) {
+    if (tokens.error === "invalid_grant") {
+      throw new GoogleReauthorizationRequiredError();
+    }
     throw new Error(`Token refresh failed: ${JSON.stringify(tokens)}`);
   }
 
