@@ -19,16 +19,13 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 );
 
-const MIN_MAIN_SLEEP_PERIOD_MINUTES = 180;
-
 type AccountStats = {
   friendName: string;
   healthUserId?: string;
   profilePictureUrl: string | null;
   connectionStatus: "available" | "reauthorization_required" | "unavailable";
   dailyMinutesAsleep: number | null;
-  mainSleepSession: SleepSession | null;
-  dailySessions: SleepSession[];
+  dailyOtherSessions?: SleepSession[];
   weeklyAverageMinutesAsleep: number;
   weeklyTotalMinutesAsleep: number;
   nightsTrackedThisWeek: number;
@@ -40,15 +37,8 @@ function average(nums: number[]): number {
 }
 
 function getMainSleepSession(sessions: SleepSession[]): SleepSession | null {
-  const mainSleepCandidates = sessions.filter(
-    (session) =>
-      session.minutesInSleepPeriod >= MIN_MAIN_SLEEP_PERIOD_MINUTES
-  );
-  const candidates =
-    mainSleepCandidates.length > 0 ? mainSleepCandidates : sessions;
-
   return (
-    [...candidates].sort(
+    [...sessions].sort(
       (a, b) =>
         b.minutesInSleepPeriod - a.minutesInSleepPeriod ||
         b.minutesAsleep - a.minutesAsleep
@@ -56,13 +46,15 @@ function getMainSleepSession(sessions: SleepSession[]): SleepSession | null {
   );
 }
 
-export async function GET() {
+export async function GET(req: Request) {
   const sessionToken = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
   const identity = getSessionIdentity(sessionToken);
   const healthUserId = identity?.healthUserId;
   if (!healthUserId) return sessionExpiredResponse();
   const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
   const isAdmin = Boolean(adminEmail && identity.email === adminEmail);
+  const isAdminView =
+    isAdmin && new URL(req.url).searchParams.get("adminView") === "1";
 
   const { data: sessionAccount, error: sessionAccountError } = await supabase
     .from("connected_accounts")
@@ -120,19 +112,7 @@ export async function GET() {
           byDay.set(dayKey, (byDay.get(dayKey) ?? 0) + s.minutesAsleep);
         }
 
-        const mainSleepDays = new Set(
-          sessions
-            .filter(
-              (session) =>
-                session.minutesInSleepPeriod >= MIN_MAIN_SLEEP_PERIOD_MINUTES
-            )
-            .map((session) =>
-              new Date(session.endTime).toLocaleDateString("en-CA")
-            )
-        );
-        const sortedDays = [...byDay.keys()].sort().reverse();
-        const mostRecentDay =
-          sortedDays.find((day) => mainSleepDays.has(day)) ?? sortedDays[0];
+        const mostRecentDay = [...byDay.keys()].sort().at(-1);
         const dailySessions = mostRecentDay
           ? sessions.filter(
               (session) =>
@@ -145,6 +125,13 @@ export async function GET() {
             )
           : [];
         const mainSleepSession = getMainSleepSession(dailySessions);
+        const dailyOtherSessions = mainSleepSession
+          ? dailySessions.filter(
+              (session) =>
+                session.startTime !== mainSleepSession.startTime ||
+                session.endTime !== mainSleepSession.endTime
+            )
+          : [];
         const dayTotals = [...byDay.values()];
 
         return {
@@ -153,8 +140,7 @@ export async function GET() {
           profilePictureUrl: account.profile_picture_url,
           connectionStatus: "available",
           dailyMinutesAsleep: mainSleepSession?.minutesAsleep ?? null,
-          mainSleepSession,
-          dailySessions,
+          ...(isAdminView ? { dailyOtherSessions } : {}),
           weeklyAverageMinutesAsleep: Math.round(average(dayTotals)),
           weeklyTotalMinutesAsleep: sessions.reduce((sum, s) => sum + s.minutesAsleep, 0),
           nightsTrackedThisWeek: sessions.length,
@@ -172,8 +158,7 @@ export async function GET() {
           profilePictureUrl: account.profile_picture_url,
           connectionStatus,
           dailyMinutesAsleep: null,
-          mainSleepSession: null,
-          dailySessions: [],
+          ...(isAdminView ? { dailyOtherSessions: [] } : {}),
           weeklyAverageMinutesAsleep: 0,
           nightsTrackedThisWeek: 0,
           weeklyTotalMinutesAsleep: 0,
