@@ -1,14 +1,29 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 type FriendStats = {
   friendName: string;
   profilePictureUrl: string | null;
   dailyMinutesAsleep: number | null;
+  mainSleepSession: SleepSession | null;
+  dailySessions: SleepSession[];
   weeklyAverageMinutesAsleep: number;
   weeklyTotalMinutesAsleep: number;
   nightsTrackedThisWeek: number;
+};
+
+type SleepSession = {
+  startTime: string;
+  endTime: string;
+  minutesAsleep: number;
+  minutesInSleepPeriod: number;
+};
+
+type ConnectionIssue = {
+  friendName: string;
+  connectionStatus: "reauthorization_required" | "unavailable";
 };
 
 function formatMinutes(mins: number): string {
@@ -17,24 +32,49 @@ function formatMinutes(mins: number): string {
   return `${h}h ${m}m`;
 }
 
+function formatTime(time: string): string {
+  return new Date(time).toLocaleTimeString([], {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
 export default function LeaderboardPage() {
+  const router = useRouter();
   const [tab, setTab] = useState<"daily" | "weekly" | "weeklyTotal">("daily");
   const [daily, setDaily] = useState<FriendStats[]>([]);
   const [weekly, setWeekly] = useState<FriendStats[]>([]);
   const [weeklyTotal, setWeeklyTotal] = useState<FriendStats[]>([]);
   const [loading, setLoading] = useState(true);
   const [crownStyle, setCrownStyle] = useState<"onHead" | "beside">("onHead");
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [viewMode, setViewMode] = useState<"regular" | "admin">("regular");
+  const [connectionIssues, setConnectionIssues] = useState<ConnectionIssue[]>([]);
+  const [expandedFriends, setExpandedFriends] = useState<Set<string>>(
+    () => new Set()
+  );
 
   useEffect(() => {
     fetch("/api/leaderboard")
-      .then((res) => res.json())
+      .then(async (res) => {
+        if (res.status === 401) {
+          router.push("/api/auth/google/start?reauthorize=1");
+          return null;
+        }
+        if (!res.ok) throw new Error("Could not load leaderboard");
+        return res.json();
+      })
       .then((data) => {
+        if (!data) return;
         setDaily(data.daily);
         setWeekly(data.weekly);
         setWeeklyTotal(data.weeklyTotal);
+        setIsAdmin(data.isAdmin);
+        setConnectionIssues(data.connectionIssues);
         setLoading(false);
-      });
-  }, []);
+      })
+      .catch(() => setLoading(false));
+  }, [router]);
 
   const activeList =
     tab === "daily" ? daily : tab === "weekly" ? weekly : weeklyTotal;
@@ -93,6 +133,35 @@ export default function LeaderboardPage() {
           Weekly Total
         </button>
       </div>
+      {isAdmin && (
+        <button
+          type="button"
+          aria-label="Toggle admin view"
+          aria-pressed={viewMode === "admin"}
+          onClick={() =>
+            setViewMode((mode) =>
+              mode === "admin" ? "regular" : "admin"
+            )
+          }
+          style={{
+            position: "fixed",
+            right: 20,
+            bottom: 20,
+            zIndex: 10,
+            padding: "10px 16px",
+            border: "1px solid #d8d2c8",
+            borderRadius: 999,
+            background: viewMode === "admin" ? "#14110f" : "#e6e0d5",
+            color: viewMode === "admin" ? "#f2ede4" : "#14110f",
+            boxShadow: "0 2px 8px rgba(20, 17, 15, 0.18)",
+            cursor: "pointer",
+            fontSize: 13,
+            fontWeight: 600,
+          }}
+        >
+          Admin view {viewMode === "admin" ? "On" : "Off"}
+        </button>
+      )}
       {/* <div style={{ textAlign: "center", marginBottom: 16 }}>
         <button
           onClick={() =>
@@ -129,7 +198,7 @@ export default function LeaderboardPage() {
             key={friend.friendName}
             style={{
               display: "flex",
-              justifyContent: "space-between",
+              flexDirection: "column",
               padding: "12px 16px",
               marginBottom: 8,
               background: i === 0 ? "#f0d9a8" : "#e6e0d5",
@@ -137,81 +206,189 @@ export default function LeaderboardPage() {
               borderRadius: 8,
             }}
           >
-            <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <strong>#{i + 1}</strong>
-              <div style={{ position: "relative", width: 32, height: 32 }}>
-                {/* {i === 0 && crownStyle === "onHead" && (
-                  <span
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: 12,
+              }}
+            >
+              <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <strong>#{i + 1}</strong>
+                <div style={{ position: "relative", width: 32, height: 32 }}>
+                  {friend.profilePictureUrl ? (
+                    <img
+                      src={friend.profilePictureUrl}
+                      alt={friend.friendName}
+                      referrerPolicy="no-referrer"
+                      style={{
+                        width: 32,
+                        height: 32,
+                        borderRadius: "50%",
+                        objectFit: "cover",
+                      }}
+                    />
+                  ) : (
+                    <div
+                      style={{
+                        width: 32,
+                        height: 32,
+                        borderRadius: "50%",
+                        background: "#d8d2c8",
+                      }}
+                    />
+                  )}
+                </div>
+                {friend.friendName}
+                {i === 0 && crownStyle === "beside" && (
+                  <span style={{ fontSize: 16 }}>👑</span>
+                )}
+              </span>
+              <span
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 8,
+                  textAlign: "right",
+                }}
+              >
+                <span>
+                  {tab === "daily" ? (
+                    <>
+                      {formatMinutes(friend.dailyMinutesAsleep ?? 0)}
+                      <br />
+                      <span style={{ fontSize: 12, color: "#5c5650" }}>
+                        Main sleep
+                      </span>
+                    </>
+                  ) : tab === "weekly" ? (
+                    <>
+                      {formatMinutes(friend.weeklyAverageMinutesAsleep)} avg
+                      <br />
+                      <span style={{ fontSize: 12, color: "#5c5650" }}>
+                        {friend.nightsTrackedThisWeek}{" "}
+                        {friend.nightsTrackedThisWeek === 1
+                          ? "session"
+                          : "sessions"}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      {formatMinutes(friend.weeklyTotalMinutesAsleep)} total
+                      <br />
+                      <span style={{ fontSize: 12, color: "#5c5650" }}>
+                        {friend.nightsTrackedThisWeek}{" "}
+                        {friend.nightsTrackedThisWeek === 1
+                          ? "session"
+                          : "sessions"}
+                      </span>
+                    </>
+                  )}
+                </span>
+                {tab === "daily" && friend.dailySessions.length > 1 && (
+                  <button
+                    type="button"
+                    aria-label={`${expandedFriends.has(friend.friendName) ? "Hide" : "Show"} all sessions for ${friend.friendName}`}
+                    aria-expanded={expandedFriends.has(friend.friendName)}
+                    onClick={() =>
+                      setExpandedFriends((expanded) => {
+                        const next = new Set(expanded);
+                        if (next.has(friend.friendName)) {
+                          next.delete(friend.friendName);
+                        } else {
+                          next.add(friend.friendName);
+                        }
+                        return next;
+                      })
+                    }
                     style={{
-                      position: "absolute",
-                      top: -12,
-                      left: "50%",
-                      transform: "translateX(-50%)",
-                      fontSize: 18,
+                      width: 32,
+                      height: 32,
+                      border: "none",
+                      borderRadius: "50%",
+                      background: "transparent",
+                      color: "#14110f",
+                      cursor: "pointer",
+                      fontSize: 20,
                       lineHeight: 1,
                     }}
                   >
-                    👑
-                  </span>
-                )} */}
-                {friend.profilePictureUrl ? (
-                  <img
-                    src={friend.profilePictureUrl}
-                    alt={friend.friendName}
-                    referrerPolicy="no-referrer"
-                    style={{
-                      width: 32,
-                      height: 32,
-                      borderRadius: "50%",
-                      objectFit: "cover",
-                    }}
-                  />
-                ) : (
-                  <div
-                    style={{
-                      width: 32,
-                      height: 32,
-                      borderRadius: "50%",
-                      background: "#d8d2c8",
-                    }}
-                  />
+                    {expandedFriends.has(friend.friendName) ? "⌃" : "⌄"}
+                  </button>
                 )}
-              </div>
-              {friend.friendName}
-              {i === 0 && crownStyle === "beside" && (
-                <span style={{ fontSize: 16 }}>👑</span>
+              </span>
+            </div>
+            {tab === "daily" &&
+              expandedFriends.has(friend.friendName) &&
+              friend.dailySessions.length > 1 && (
+                <ul
+                  style={{
+                    listStyle: "none",
+                    margin: "12px 0 0 42px",
+                    padding: "8px 0 0",
+                    borderTop: "1px solid #d8d2c8",
+                  }}
+                >
+                  {friend.dailySessions.map((session) => {
+                    const isMainSleep =
+                      session.startTime === friend.mainSleepSession?.startTime &&
+                      session.endTime === friend.mainSleepSession?.endTime;
+                    return (
+                      <li
+                        key={`${session.startTime}-${session.endTime}`}
+                        style={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          gap: 12,
+                          padding: "6px 0",
+                          fontSize: 13,
+                        }}
+                      >
+                        <span>
+                          {isMainSleep ? "Main sleep" : "Other session"} ·{" "}
+                          {formatTime(session.startTime)}–{formatTime(session.endTime)}
+                        </span>
+                        <span>{formatMinutes(session.minutesAsleep)}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
               )}
-            </span>
-            <span style={{ textAlign: "right" }}>
-              {tab === "daily" ? (
-                formatMinutes(friend.dailyMinutesAsleep ?? 0)
-              ) : tab === "weekly" ? (
-                <>
-                  {formatMinutes(friend.weeklyAverageMinutesAsleep)} avg
-                  <br />
-                  <span style={{ fontSize: 12, color: "#5c5650" }}>
-                    {friend.nightsTrackedThisWeek}{" "}
-                    {friend.nightsTrackedThisWeek === 1
-                      ? "session"
-                      : "sessions"}
-                  </span>
-                </>
-              ) : (
-                <>
-                  {formatMinutes(friend.weeklyTotalMinutesAsleep)} total
-                  <br />
-                  <span style={{ fontSize: 12, color: "#5c5650" }}>
-                    {friend.nightsTrackedThisWeek}{" "}
-                    {friend.nightsTrackedThisWeek === 1
-                      ? "session"
-                      : "sessions"}
-                  </span>
-                </>
-              )}
-            </span>
           </li>
         ))}
       </ol>
+      {isAdmin && viewMode === "admin" && (
+        <div
+          role="status"
+          style={{
+            marginTop: 16,
+            marginBottom: 72,
+            padding: "12px 16px",
+            borderRadius: 8,
+            background: "#e6e0d5",
+            color: "#5c5650",
+            fontSize: 13,
+          }}
+        >
+          <strong style={{ color: "#14110f" }}>
+            {connectionIssues.length > 0
+              ? "Some sleep data is unavailable:"
+              : "No connection failures."}
+          </strong>
+          {connectionIssues.length > 0 && (
+            <ul style={{ margin: "8px 0 0", paddingLeft: 20 }}>
+              {connectionIssues.map((issue) => (
+                <li key={issue.friendName}>
+                  {issue.connectionStatus === "reauthorization_required"
+                    ? `${issue.friendName}'s Google connection expired or was revoked. They need to reconnect.`
+                    : `Could not load ${issue.friendName}'s sleep data.`}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
     </div>
   );
 }
