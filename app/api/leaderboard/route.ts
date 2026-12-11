@@ -98,16 +98,20 @@ export async function GET() {
     return NextResponse.json({ error: "Could not load friends" }, { status: 500 });
   }
 
-    const { start: weekStart, end: weekEnd } = getCurrentWeekRange();
+  const now = new Date();
+  const { start: weekStart } = getCurrentWeekRange(now);
 
   const results: AccountStats[] = await Promise.all(
     accounts.map(async (account) => {
       try {
         const accessToken = await getValidAccessToken(supabase, account);
-        const sessions = await fetchSleepSessions(
+        const fetchedSessions = await fetchSleepSessions(
           accessToken,
           weekStart.toISOString(),
-          weekEnd.toISOString()
+          now.toISOString()
+        );
+        const sessions = fetchedSessions.filter(
+          (session) => new Date(session.endTime).getTime() <= now.getTime()
         );
 
         const byDay = new Map<string, number>();
@@ -130,17 +134,15 @@ export async function GET() {
         const mostRecentDay =
           sortedDays.find((day) => mainSleepDays.has(day)) ?? sortedDays[0];
         const dailySessions = mostRecentDay
-          ? sessions
-              .filter(
-                (session) =>
-                  new Date(session.endTime).toLocaleDateString("en-CA") ===
-                  mostRecentDay
-              )
-              .sort(
-                (a, b) =>
-                  new Date(a.startTime).getTime() -
-                  new Date(b.startTime).getTime()
-              )
+          ? sessions.filter(
+              (session) =>
+                new Date(session.endTime).toLocaleDateString("en-CA") ===
+                mostRecentDay
+            ).sort(
+              (a, b) =>
+                new Date(a.startTime).getTime() -
+                new Date(b.startTime).getTime()
+            )
           : [];
         const mainSleepSession = getMainSleepSession(dailySessions);
         const dayTotals = [...byDay.values()];
