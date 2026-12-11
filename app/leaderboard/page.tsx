@@ -46,6 +46,7 @@ export default function LeaderboardPage() {
   const [weekly, setWeekly] = useState<FriendStats[]>([]);
   const [weeklyTotal, setWeeklyTotal] = useState<FriendStats[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [crownStyle, setCrownStyle] = useState<"onHead" | "beside">("onHead");
   const [isAdmin, setIsAdmin] = useState(false);
   const [viewMode, setViewMode] = useState<"regular" | "admin">("regular");
@@ -61,7 +62,9 @@ export default function LeaderboardPage() {
           router.push("/api/auth/google/start?reauthorize=1");
           return null;
         }
-        if (!res.ok) throw new Error("Could not load leaderboard");
+        if (!res.ok) {
+          throw new Error("Could not load the leaderboard. Please try again.");
+        }
         return res.json();
       })
       .then((data) => {
@@ -73,7 +76,14 @@ export default function LeaderboardPage() {
         setConnectionIssues(data.connectionIssues);
         setLoading(false);
       })
-      .catch(() => setLoading(false));
+      .catch((err: unknown) => {
+        setLoadError(
+          err instanceof Error
+            ? err.message
+            : "Could not load the leaderboard. Please try again."
+        );
+        setLoading(false);
+      });
   }, [router]);
 
   const activeList =
@@ -186,7 +196,13 @@ export default function LeaderboardPage() {
         <p style={{ textAlign: "center", color: "#14110f" }}>Loading...</p>
       )}
 
-      {!loading && activeList.length === 0 && (
+      {loadError && (
+        <p role="alert" style={{ textAlign: "center", color: "#5c5650" }}>
+          {loadError}
+        </p>
+      )}
+
+      {!loading && !loadError && activeList.length === 0 && (
         <p style={{ textAlign: "center", color: "#14110f" }}>
           No data yet — check back after a night&apos;s sleep!
         </p>
