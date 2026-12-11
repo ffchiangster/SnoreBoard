@@ -7,8 +7,7 @@ type FriendStats = {
   friendName: string;
   profilePictureUrl: string | null;
   dailyMinutesAsleep: number | null;
-  mainSleepSession: SleepSession | null;
-  dailySessions: SleepSession[];
+  dailyOtherSessions?: SleepSession[];
   weeklyAverageMinutesAsleep: number;
   weeklyTotalMinutesAsleep: number;
   nightsTrackedThisWeek: number;
@@ -18,7 +17,6 @@ type SleepSession = {
   startTime: string;
   endTime: string;
   minutesAsleep: number;
-  minutesInSleepPeriod: number;
 };
 
 type ConnectionIssue = {
@@ -56,7 +54,10 @@ export default function LeaderboardPage() {
   );
 
   useEffect(() => {
-    fetch("/api/leaderboard")
+    fetch(
+      `/api/leaderboard${viewMode === "admin" ? "?adminView=1" : ""}`,
+      { cache: "no-store" }
+    )
       .then(async (res) => {
         if (res.status === 401) {
           router.push("/api/auth/google/start?reauthorize=1");
@@ -85,7 +86,7 @@ export default function LeaderboardPage() {
         );
         setLoading(false);
       });
-  }, [router]);
+  }, [router, viewMode]);
 
   const activeList =
     tab === "daily" ? daily : tab === "weekly" ? weekly : weeklyTotal;
@@ -303,43 +304,49 @@ export default function LeaderboardPage() {
                     </>
                   )}
                 </span>
-                {tab === "daily" && friend.dailySessions.length > 1 && (
-                  <button
-                    type="button"
-                    aria-label={`${expandedFriends.has(friend.friendName) ? "Hide" : "Show"} ${friend.dailySessions.length - 1} other sleep sessions for ${friend.friendName}`}
-                    aria-expanded={expandedFriends.has(friend.friendName)}
-                    onClick={() =>
-                      setExpandedFriends((expanded) => {
-                        const next = new Set(expanded);
-                        if (next.has(friend.friendName)) {
-                          next.delete(friend.friendName);
-                        } else {
-                          next.add(friend.friendName);
-                        }
-                        return next;
-                      })
-                    }
-                    style={{
-                      width: 32,
-                      height: 32,
-                      border: "none",
-                      borderRadius: "50%",
-                      background: "transparent",
-                      color: "#14110f",
-                      cursor: "pointer",
-                      fontSize: 20,
-                      lineHeight: 1,
-                    }}
-                  >
-                    {expandedFriends.has(friend.friendName) ? "⌃" : "⌄"}
-                  </button>
-                )}
+                {tab === "daily" &&
+                  isAdmin &&
+                  viewMode === "admin" &&
+                  friend.dailyOtherSessions &&
+                  friend.dailyOtherSessions.length > 0 && (
+                    <button
+                      type="button"
+                      aria-label={`${expandedFriends.has(friend.friendName) ? "Hide" : "Show"} ${friend.dailyOtherSessions.length} other sleep sessions for ${friend.friendName}`}
+                      aria-expanded={expandedFriends.has(friend.friendName)}
+                      onClick={() =>
+                        setExpandedFriends((expanded) => {
+                          const next = new Set(expanded);
+                          if (next.has(friend.friendName)) {
+                            next.delete(friend.friendName);
+                          } else {
+                            next.add(friend.friendName);
+                          }
+                          return next;
+                        })
+                      }
+                      style={{
+                        width: 32,
+                        height: 32,
+                        border: "none",
+                        borderRadius: "50%",
+                        background: "transparent",
+                        color: "#14110f",
+                        cursor: "pointer",
+                        fontSize: 20,
+                        lineHeight: 1,
+                      }}
+                    >
+                      {expandedFriends.has(friend.friendName) ? "⌃" : "⌄"}
+                    </button>
+                  )}
               </span>
             </div>
             {tab === "daily" &&
+              isAdmin &&
+              viewMode === "admin" &&
               expandedFriends.has(friend.friendName) &&
-              friend.mainSleepSession &&
-              friend.dailySessions.length > 1 && (
+              friend.dailyOtherSessions &&
+              friend.dailyOtherSessions.length > 0 && (
                 <ul
                   style={{
                     listStyle: "none",
@@ -348,31 +355,24 @@ export default function LeaderboardPage() {
                     borderTop: "1px solid #d8d2c8",
                   }}
                 >
-                  {friend.dailySessions
-                    .filter(
-                      (session) =>
-                        session.startTime !==
-                          friend.mainSleepSession?.startTime ||
-                        session.endTime !== friend.mainSleepSession?.endTime
-                    )
-                    .map((session) => (
-                      <li
-                        key={`${session.startTime}-${session.endTime}`}
-                        style={{
-                          display: "flex",
-                          justifyContent: "space-between",
-                          gap: 12,
-                          padding: "6px 0",
-                          fontSize: 13,
-                        }}
-                      >
-                        <span>
-                          Other session · {formatTime(session.startTime)}–
-                          {formatTime(session.endTime)}
-                        </span>
-                        <span>{formatMinutes(session.minutesAsleep)}</span>
-                      </li>
-                    ))}
+                  {friend.dailyOtherSessions.map((session) => (
+                    <li
+                      key={`${session.startTime}-${session.endTime}`}
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        gap: 12,
+                        padding: "6px 0",
+                        fontSize: 13,
+                      }}
+                    >
+                      <span>
+                        Other session · {formatTime(session.startTime)}–
+                        {formatTime(session.endTime)}
+                      </span>
+                      <span>{formatMinutes(session.minutesAsleep)}</span>
+                    </li>
+                  ))}
                 </ul>
               )}
           </li>
