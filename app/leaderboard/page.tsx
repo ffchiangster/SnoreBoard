@@ -74,6 +74,7 @@ export default function LeaderboardPage() {
         setWeeklyTotal(data.weeklyTotal);
         setIsAdmin(data.isAdmin);
         setConnectionIssues(data.connectionIssues);
+        setLoadError(null);
         setLoading(false);
       })
       .catch((err: unknown) => {
@@ -305,7 +306,7 @@ export default function LeaderboardPage() {
                 {tab === "daily" && friend.dailySessions.length > 1 && (
                   <button
                     type="button"
-                    aria-label={`${expandedFriends.has(friend.friendName) ? "Hide" : "Show"} all sessions for ${friend.friendName}`}
+                    aria-label={`${expandedFriends.has(friend.friendName) ? "Hide" : "Show"} ${friend.dailySessions.length - 1} other sleep sessions for ${friend.friendName}`}
                     aria-expanded={expandedFriends.has(friend.friendName)}
                     onClick={() =>
                       setExpandedFriends((expanded) => {
@@ -337,6 +338,7 @@ export default function LeaderboardPage() {
             </div>
             {tab === "daily" &&
               expandedFriends.has(friend.friendName) &&
+              friend.mainSleepSession &&
               friend.dailySessions.length > 1 && (
                 <ul
                   style={{
@@ -346,11 +348,14 @@ export default function LeaderboardPage() {
                     borderTop: "1px solid #d8d2c8",
                   }}
                 >
-                  {friend.dailySessions.map((session) => {
-                    const isMainSleep =
-                      session.startTime === friend.mainSleepSession?.startTime &&
-                      session.endTime === friend.mainSleepSession?.endTime;
-                    return (
+                  {friend.dailySessions
+                    .filter(
+                      (session) =>
+                        session.startTime !==
+                          friend.mainSleepSession?.startTime ||
+                        session.endTime !== friend.mainSleepSession?.endTime
+                    )
+                    .map((session) => (
                       <li
                         key={`${session.startTime}-${session.endTime}`}
                         style={{
@@ -362,13 +367,12 @@ export default function LeaderboardPage() {
                         }}
                       >
                         <span>
-                          {isMainSleep ? "Main sleep" : "Other session"} ·{" "}
-                          {formatTime(session.startTime)}–{formatTime(session.endTime)}
+                          Other session · {formatTime(session.startTime)}–
+                          {formatTime(session.endTime)}
                         </span>
                         <span>{formatMinutes(session.minutesAsleep)}</span>
                       </li>
-                    );
-                  })}
+                    ))}
                 </ul>
               )}
           </li>

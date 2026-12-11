@@ -134,17 +134,15 @@ export async function GET() {
         const mostRecentDay =
           sortedDays.find((day) => mainSleepDays.has(day)) ?? sortedDays[0];
         const dailySessions = mostRecentDay
-          ? sessions
-              .filter(
-                (session) =>
-                  new Date(session.endTime).toLocaleDateString("en-CA") ===
-                  mostRecentDay
-              )
-              .sort(
-                (a, b) =>
-                  new Date(a.startTime).getTime() -
-                  new Date(b.startTime).getTime()
-              )
+          ? sessions.filter(
+              (session) =>
+                new Date(session.endTime).toLocaleDateString("en-CA") ===
+                mostRecentDay
+            ).sort(
+              (a, b) =>
+                new Date(a.startTime).getTime() -
+                new Date(b.startTime).getTime()
+            )
           : [];
         const mainSleepSession = getMainSleepSession(dailySessions);
         const dayTotals = [...byDay.values()];
